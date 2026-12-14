@@ -64,6 +64,35 @@ def main(args):
     else:
         image_tensor = image_tensor.to(model.device, dtype=torch.float16)
 
+    # 查看视觉编码器的基本配置
+    vision_tower = model.get_vision_tower()
+    print("\n===== Model structure =====")
+    print("Vision encoder:", vision_tower.vision_tower_name)
+    print("Image size:", vision_tower.config.image_size)
+    print("Patch size:", vision_tower.config.patch_size)
+    print("Selected layer:", vision_tower.select_layer)
+    print("Selected feature:", vision_tower.select_feature)
+    print("Projector:", model.get_model().mm_projector)
+
+    # hook 只打印形状，不修改输出
+    def inspect_tokens(name):
+        def hook(module, inputs, output):
+            print(f"\n[{name}]")
+            print("Shape:", tuple(output.shape))
+            print("Batch size:", output.shape[0])
+            print("Token count:", output.shape[1])
+            print("Token dimension:", output.shape[2])
+            print("Dtype:", output.dtype)
+            print("Device:", output.device)
+        return hook
+
+    vision_tower.register_forward_hook(
+        inspect_tokens("Vision encoder output")
+    )
+    model.get_model().mm_projector.register_forward_hook(
+        inspect_tokens("Projector output")
+    )
+    
     while True:
         try:
             inp = input(f"{roles[0]}: ")
